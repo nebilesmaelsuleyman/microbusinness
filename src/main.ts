@@ -2,18 +2,26 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
-import { join } from 'path';
 import helmet from 'helmet';
 import compression from 'compression';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 
 async function bootstrap() {
+  if (process.env.NODE_ENV === 'production') {
+    const required = ['MONGODB_URI', 'JWT_SECRET', 'CLOUDINARY_URL'];
+    const missing = required.filter((name) => !process.env[name]?.trim());
+    if (missing.length) {
+      throw new Error(`Missing required production environment variables: ${missing.join(', ')}`);
+    }
+  }
+
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Render terminates TLS at its proxy; trust its forwarded client IP/protocol headers.
+  app.set('trust proxy', 1);
 
   // Security headers + response compression.
-  // crossOriginResourcePolicy disabled so the cross-origin frontend (port 3001) can load
-  // uploaded files served from /uploads on this origin. Add stricter CSP and HSTS in production.
+  // Add stricter CSP and HSTS in production.
   const isProd = process.env.NODE_ENV === 'production';
   app.use(
     helmet({
@@ -33,9 +41,6 @@ async function bootstrap() {
     }),
   );
   app.use(compression());
-
-  // Serve uploaded files (verification documents, etc.) from /uploads.
-  app.useStaticAssets(join(process.cwd(), 'uploads'), { prefix: '/uploads/' });
 
   // Development: allow any browser origin so local frontends on any port can
   // call the API. Set CORS_ORIGINS as a comma-separated allow-list in
@@ -66,19 +71,23 @@ async function bootstrap() {
   app.setGlobalPrefix('api');
   app.enableShutdownHooks();
 
-  // Interactive API docs at /api/docs.
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('Microbusiness Marketplace API')
-    .setDescription('Local microbusiness services marketplace backend')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, document);
+  // Keep interactive API docs out of production unless explicitly enabled.
+  if (!isProd || process.env.ENABLE_API_DOCS === 'true') {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Microbusiness Marketplace API')
+      .setDescription('Local microbusiness services marketplace backend')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   const port = process.env.PORT || 3000;
   await app.listen(port);
   Logger.log(`Application running on http://localhost:${port}/api`, 'Bootstrap');
-  Logger.log(`API docs at http://localhost:${port}/api/docs`, 'Bootstrap');
+  if (!isProd || process.env.ENABLE_API_DOCS === 'true') {
+    Logger.log(`API docs at http://localhost:${port}/api/docs`, 'Bootstrap');
+  }
 }
 bootstrap();

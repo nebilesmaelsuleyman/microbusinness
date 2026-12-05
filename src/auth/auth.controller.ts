@@ -36,7 +36,7 @@ export class AuthController {
       res.cookie('refresh_token', session.refresh_token, {
         httpOnly: true,
         secure,
-        sameSite: 'lax',
+        sameSite: secure ? 'none' : 'lax',
         path: '/',
         maxAge: (parseInt(process.env.REFRESH_EXPIRES_DAYS || '30', 10) || 30) * 24 * 60 * 60 * 1000,
       });
@@ -55,7 +55,7 @@ export class AuthController {
       res.cookie('refresh_token', session.refresh_token, {
         httpOnly: true,
         secure,
-        sameSite: 'lax',
+        sameSite: secure ? 'none' : 'lax',
         path: '/',
         maxAge: (parseInt(process.env.REFRESH_EXPIRES_DAYS || '30', 10) || 30) * 24 * 60 * 60 * 1000,
       });
@@ -74,7 +74,7 @@ export class AuthController {
       res.cookie('refresh_token', session.refresh_token, {
         httpOnly: true,
         secure,
-        sameSite: 'lax',
+        sameSite: secure ? 'none' : 'lax',
         path: '/',
         maxAge: (parseInt(process.env.REFRESH_EXPIRES_DAYS || '30', 10) || 30) * 24 * 60 * 60 * 1000,
       });
@@ -103,7 +103,7 @@ export class AuthController {
       res.cookie('refresh_token', session.refresh_token, {
         httpOnly: true,
         secure,
-        sameSite: 'lax',
+        sameSite: secure ? 'none' : 'lax',
         path: '/',
         maxAge: (parseInt(process.env.REFRESH_EXPIRES_DAYS || '30', 10) || 30) * 24 * 60 * 60 * 1000,
       });

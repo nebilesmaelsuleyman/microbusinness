@@ -9,14 +9,10 @@ import {
   UseGuards,
   UseInterceptors,
   UploadedFile,
-  Req,
   BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
-import { extname, join } from 'path';
-import { mkdirSync } from 'fs';
-import type { Request } from 'express';
+import { memoryStorage } from 'multer';
 import { ProvidersService } from './providers.service';
 import { CreateProviderProfileDto } from './dto/create-provider-profile.dto';
 import { UpdateProviderProfileDto } from './dto/update-provider-profile.dto';
@@ -28,9 +24,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { UserRole } from '../common/enums';
 import { Public } from '../common/decorators/public.decorator';
-
-// Where uploaded verification files live on disk (served statically at /uploads).
-const VERIFICATION_UPLOAD_DIR = join(process.cwd(), 'uploads', 'verification');
+import { uploadBuffer } from '../common/cloudinary';
 
 @Controller('providers')
 export class ProvidersController {
@@ -83,23 +77,13 @@ export class ProvidersController {
     return this.providersService.uploadVerificationDocument(userId, dto);
   }
 
-  // Direct file upload (image/PDF) from the provider's device. Stores the file on disk,
-  // builds its public URL, and records a PENDING verification doc for the admin queue.
+  // Direct file upload (image/PDF) to Cloudinary, then records a PENDING verification doc.
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.SERVICE_PROVIDER)
   @Post('verification-documents/upload')
   @UseInterceptors(
     FileInterceptor('file', {
-      storage: diskStorage({
-        destination: (_req, _file, cb) => {
-          mkdirSync(VERIFICATION_UPLOAD_DIR, { recursive: true });
-          cb(null, VERIFICATION_UPLOAD_DIR);
-        },
-        filename: (_req, file, cb) => {
-          const ext = extname(file.originalname).toLowerCase();
-          cb(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`);
-        },
-      }),
+      storage: memoryStorage(),
       limits: { fileSize: 5 * 1024 * 1024 },
       fileFilter: (_req, file, cb) => {
         const ok = /^(image\/(png|jpe?g|webp|gif)|application\/pdf)$/.test(file.mimetype);
@@ -107,18 +91,19 @@ export class ProvidersController {
       },
     }),
   )
-  uploadVerificationFile(
+  async uploadVerificationFile(
     @CurrentUser('sub') userId: string,
     @UploadedFile() file: Express.Multer.File,
     @Body('documentType') documentType: string,
-    @Req() req: Request,
   ) {
     if (!file) throw new BadRequestException('No file uploaded');
-    const origin = `${req.protocol}://${req.get('host')}`;
-    const documentUrl = `${origin}/uploads/verification/${file.filename}`;
+    const uploaded = await uploadBuffer(file.buffer, {
+      folder: 'microbusiness/verification',
+      resource_type: 'auto',
+    });
     return this.providersService.uploadVerificationDocument(userId, {
       documentType: documentType || 'document',
-      documentUrl,
+      documentUrl: uploaded.secure_url,
     });
   }
 
