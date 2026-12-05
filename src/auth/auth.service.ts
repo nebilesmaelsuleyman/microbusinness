@@ -44,16 +44,17 @@ export class AuthService {
     const existing = await this.usersService.findByPhone(dto.phoneNumber);
     const isNewUser = !existing;
 
-    // Outside production we surface a deterministic OTP so dev flows don't depend on
-    // a real SMS gateway: it's logged to the console AND returned to the client so
-    // the login screen can display/prefill it. NEVER returned in production.
+    // This project has no SMS provider configured, so return the generated code
+    // to the portfolio app in every environment.
     const isProd = process.env.NODE_ENV === 'production';
     if (!isProd) {
       console.log('[DEV] OTP for', dto.phoneNumber, ':', otp);
     }
-    return isProd
-      ? { message: 'OTP sent successfully', isNewUser }
-      : { message: 'OTP sent successfully', isNewUser, devOtp: otp };
+    return {
+      message: 'OTP sent successfully',
+      isNewUser,
+      devOtp: otp,
+    };
   }
 
   async verifyOtp(dto: VerifyOtpDto, req?: any): Promise<{ access_token: string; refresh_token?: string; user: object }> {

@@ -218,10 +218,10 @@ export default function Login() {
               <p className="sub">We sent a code to <b>{phone}</b>.</p>
               {devOtp ? (
                 <div className="otp-hint">
-                  <IconInfo /> Test mode — your code is <b style={{ letterSpacing: '0.15em' }}>{devOtp}</b>. It's filled in below, just press <b>Sign in</b>.
+                  <IconInfo /> Your test code is <b style={{ letterSpacing: '0.15em' }}>{devOtp}</b>. It's filled in below, just press <b>Sign in</b>.
                 </div>
               ) : (
-                <div className="otp-hint"><IconInfo /> In development the code is logged to the backend console (test mode uses <b>1234</b>).</div>
+                <div className="otp-hint"><IconInfo /> Code not shown? Request a new code.</div>
               )}
               <form onSubmit={verifyOtp}>
                 <Field label="Verification code" htmlFor="otp">
