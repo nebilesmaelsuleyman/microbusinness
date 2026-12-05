@@ -139,6 +139,7 @@ export interface ProviderProfile {
   verificationStatus: VerificationStatus;
   ratingAverage: number;
   reviewCount: number;
+  location?: GeoLocation | null;
   coordinates?: { type: 'Point'; coordinates: [number, number] };
   createdAt?: string;
 }
